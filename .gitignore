@@ -1,0 +1,40 @@
+# 本地分析、诊断程序及开发测试
+/.analysis/
+/research/
+/lab/
+/tests/
+/app.manifest
+/docs/*
+!/docs/panel-0.3.0.png
+
+# 生成物与本地 IDE 配置
+bin/
+obj/
+dist/
+publish/
+.vs/
+.idea/
+.vscode/
+*.suo
+*.user
+*.pubxml.user
+*.zip
+*.exe
+*.dll
+*.pdb
+*.binlog
+*.tmp
+*.bak
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# 配置、运行日志与分析数据库
+*.log
+*.i64
+*.id?
+*.nam
+*.til
+*.dmp
+settings.json
+settings.json.tmp

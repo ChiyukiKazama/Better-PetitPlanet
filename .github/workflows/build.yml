@@ -1,0 +1,35 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }} · Windows x64
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        include:
+          - edition: Standard
+            name: BetterPetitPlanet
+          - edition: Portable
+            name: BetterPetitPlanet-Portable
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '8.0.x'
+      - name: Publish Windows x64
+        run: dotnet publish BetterPetitPlanet.csproj -c Release -p:PublishProfile=${{ matrix.edition }} -o dist/${{ matrix.edition }}
+      - uses: actions/upload-artifact@v7
+        with:
+          # Unarchived uploads use the EXE's own filename.
+          archive: ${{ matrix.edition == 'Portable' }}
+          name: ${{ matrix.name }}-win-x64
+          path: dist/${{ matrix.edition }}/${{ matrix.name }}.exe
+          compression-level: 9

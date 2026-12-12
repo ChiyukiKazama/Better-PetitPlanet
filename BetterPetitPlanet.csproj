@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>BetterPetitPlanet</RootNamespace>
+    <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationIcon>Planet.ico</ApplicationIcon>
+    <Version>0.3.0</Version>
+    <PublishProfile Condition="'$(PublishProfile)' == '' and '$(_IsPublishing)' == 'true'">Standard</PublishProfile>
+    <DefaultItemExcludes>$(DefaultItemExcludes);.analysis/**;tests/**;research/**;lab/**;dist/**;docs/**</DefaultItemExcludes>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="LICENSE;THIRD-PARTY-NOTICES.txt" />
+  </ItemGroup>
+  <Target Name="EmbedRuntimeNotices" BeforeTargets="AssignTargetPaths" DependsOnTargets="ResolveFrameworkReferences" Condition="'$(SelfContained)' == 'true'">
+    <ItemGroup>
+      <EmbeddedResource Include="%(ResolvedRuntimePack.PackageDirectory)/THIRD-PARTY-NOTICES.TXT"
+                        Condition="'%(ResolvedRuntimePack.Identity)' == 'Microsoft.NETCore.App.Runtime.win-x64'"
+                        LogicalName="BetterPetitPlanet.DOTNET-THIRD-PARTY-NOTICES.txt" />
+    </ItemGroup>
+  </Target>
+</Project>
+
