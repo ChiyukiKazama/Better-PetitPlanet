@@ -3,6 +3,7 @@
 /research/
 /lab/
 /tests/
+/docs/
 /app.manifest
 /docs/*
 !/docs/panel-0.3.0.png

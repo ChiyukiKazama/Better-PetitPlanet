@@ -21,6 +21,14 @@ internal sealed class Scene
     bool _inUse;
     int _uidCount, _hintCount, _labelCount;
 
+    public int? CameraDelay => _camera.CameraDelay;
+
+    public void UpdateCamera(Settings s)
+    {
+        _index.Refresh();
+        _camera.Update(s, Environment.TickCount64);
+    }
+
     public void Update(Settings s, List<string> messages)
     {
         if (!s.HideUid && !s.HideHints && !s.HideTopLabels && !s.ChangeFov && !s.ChangeDistance)
@@ -30,7 +38,7 @@ internal sealed class Scene
         }
         _inUse = true;
         _index.Refresh();
-        if (s.ChangeFov || s.ChangeDistance) messages.Add(_camera.Update(s));
+        if (s.ChangeFov || s.ChangeDistance) messages.Add(_camera.Update(s, Environment.TickCount64));
         else _camera.Restore();
         UpdateHud(s);
         if (s.HideUid) messages.Add(_uidCount == 0 ? "未定位 UID" : $"UID ×{_uidCount}");

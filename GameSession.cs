@@ -78,7 +78,15 @@ internal static class GameSession
                     if (s.Unlock) messages.Add(conflict ? "请退出旧解帧器" : $"目标 {fps} FPS");
                     scene!.Update(s, messages);
                 }
-                if (Wait(s.ChangeFov || s.ChangeDistance ? 150 : s.Any ? 250 : 500)) break;
+                int interval = s.ChangeFov || s.ChangeDistance ? 150 : s.Any ? 250 : 500;
+                // Only the brief return transition needs intermediate camera samples.
+                long due = Environment.TickCount64 + interval;
+                while (scene?.CameraDelay is int delay && Environment.TickCount64 + delay < due)
+                {
+                    if (Wait(delay)) return;
+                    scene.UpdateCamera(settings());
+                }
+                if (Wait((int)Math.Max(0, due - Environment.TickCount64))) break;
             }
         }
         finally

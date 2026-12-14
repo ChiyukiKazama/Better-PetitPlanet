@@ -10,6 +10,9 @@ internal sealed class FollowCamera
     readonly Study study;
     readonly List<(Part Part, string Type)> parts = new();
     CameraValues? current;
+    CameraValues? paused;
+    long? confirmSince, blendSince;
+    const int ConfirmMs = 45, BlendMs = 320;
     (int? Fov, int Percent)? stopped;
     long indexSince;
 
@@ -24,16 +27,26 @@ internal sealed class FollowCamera
     }
 
     public SceneIndex Index => study.Index;
+    public int? CameraDelay => blendSince.HasValue ? 15 : confirmSince.HasValue ? ConfirmMs : null;
 
     public void Restore()
     {
+        Pause();
+        paused = null;
+    }
+
+    void Pause()
+    {
+        // Keep the previous snapshot for comparison only. Always capture anew on return.
+        if (current != null) paused = current;
         current?.Restore();
         current = null;
+        confirmSince = blendSince = null;
         stopped = null;
     }
 
     // Scene refreshes the shared HUD and camera index once per sample.
-    public string Update(Settings settings)
+    public string Update(Settings settings, long now)
     {
         int? fov = settings.ChangeFov ? settings.Fov : null;
         int percent = settings.ChangeDistance ? settings.Distance : 100;
@@ -44,34 +57,55 @@ internal sealed class FollowCamera
         }
 
         parts.Clear();
-        long now = Environment.TickCount64;
         if (Index.Ready) indexSince = 0;
         else if (indexSince == 0) indexSince = now;
         // A short index rebuild alone need not interrupt the same live rig.
         // Blocking pages, lost HUD, and changed camera identity still take priority.
-        study.Sample(refresh: false, keepActive: current != null && now - indexSince < 1200);
+        study.Sample(refresh: false, keepActive: current != null && now - indexSince < 1200, now: now);
         if (!study.CanFollow || (current != null && !current.Active(study.Primary)))
         {
-            Restore();
+            Pause();
             return "镜头暂停 · " + study.Context;
         }
 
         if (stopped == (fov, percent)) return "镜头参数已被游戏接管";
         if (current == null)
         {
-            if (!study.Settled || !Index.Ready) return "等待跟随镜头";
+            var previousCheck = confirmSince;
+            confirmSince = null;
+            if (!Index.Ready || (!study.Settled && paused == null)) return "等待跟随镜头";
             var set = RigSet.Resolve(data, parts);
             if (set == null) return "等待 FreeLook";
-            current = CameraValues.Capture(data, set, study.Primary, study.VerticalFov);
-            if (current == null) return "等待镜头同步";
+            var snapshot = CameraValues.Capture(data, set, study.Primary, study.VerticalFov);
+            if (snapshot == null) return "等待镜头同步";
+            if (!study.Settled)
+            {
+                // Only the same restored FreeLook can skip the full settling window.
+                if (!snapshot.SameBaseline(paused!)) return "等待跟随镜头";
+                if (!previousCheck.HasValue || now - previousCheck.Value < ConfirmMs)
+                {
+                    confirmSince = previousCheck ?? now;
+                    return "确认跟随镜头";
+                }
+            }
+            if (paused != null) blendSince = now;
+            paused = null;
+            current = snapshot;
         }
-        if (!current.Apply(fov, percent))
+        float weight = 1;
+        if (blendSince is long start)
+        {
+            float t = Math.Clamp((now - start) / (float)BlendMs, 0, 1);
+            weight = t * t * (3 - 2 * t);
+            if (t >= 1) blendSince = null;
+        }
+        if (!current.Apply(fov, percent, weight))
         {
             Restore();
             stopped = (fov, percent);
             return "镜头参数已被游戏接管";
         }
-        return $"视野 {fov?.ToString() ?? "默认"} · 距离 {percent}%";
+        return blendSince.HasValue ? "镜头平滑恢复" : $"视野 {fov?.ToString() ?? "默认"} · 距离 {percent}%";
     }
 }
 
@@ -127,14 +161,18 @@ internal sealed class CameraValues
     public bool Active(Node camera) => primary == camera && root.Valid(data, true) &&
         data.Get<byte>(root.Instance + CommonLens) == 1 && OrbitArray(data, root, array);
 
+    public bool SameBaseline(CameraValues other) => primary == other.primary && root == other.root &&
+        array == other.array && original.AsSpan().SequenceEqual(other.original);
+
     nint Address(int i) => i == 0 ? root.Instance + Lens : array + 32 + 4 * (i - 1);
 
-    public bool Apply(int? fov, int percent)
+    public bool Apply(int? fov, int percent, float weight = 1)
     {
         if (!Active(primary)) return false;
         for (int i = 0; i < original.Length; ++i)
         {
             float next = i == 0 ? fov ?? original[i] : original[i] * (percent / 100f);
+            if (weight < 1) next = original[i] + (next - original[i]) * weight;
             if (next == original[i] && applied[i] == original[i]) continue;
             if (!data.Replace(Address(i), applied[i], next)) return false;
             applied[i] = next;

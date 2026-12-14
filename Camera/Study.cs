@@ -83,7 +83,7 @@ internal sealed class Study
         return default;
     }
 
-    public void Sample(bool refresh=true, bool keepActive=false)
+    public void Sample(bool refresh=true, bool keepActive=false, long? now=null)
     {
         if (refresh) index.Refresh();
         var (node,fov)=Main();
@@ -127,7 +127,7 @@ internal sealed class Study
         AvatarDistance=dist;
         CanFollow=current=="main-hud" && brain && activeCount==1 && rigNumber!=0 &&
             dist.HasValue && node!=default;
-        string phase=window.Observe(Environment.TickCount64,current,node,brain,activeCount,rigNumber,fov,dist);
+        string phase=window.Observe(now ?? Environment.TickCount64,current,node,brain,activeCount,rigNumber,fov,dist);
         if (phase!=lastPhase)
         {
             log($"follow {phase}");
